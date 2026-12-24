@@ -2,6 +2,7 @@ package enumerate
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -222,5 +223,19 @@ func TestAvailableListsTheRequiredSources(t *testing.T) {
 	// is why an enumeration with no credentials at all still returns data.
 	if byName["crt"].Key != "optional" {
 		t.Errorf("crt key requirement = %q, want optional", byName["crt"].Key)
+	}
+}
+
+// The engine has defaults of its own, a much wider set than a run queries.
+func TestAvailableMarksTheDefaultsOfARunNotTheEngines(t *testing.T) {
+	var got []string
+	for _, s := range Available() {
+		if s.Default {
+			got = append(got, s.Name)
+		}
+	}
+	want := slices.Sorted(slices.Values(config.RequiredSources))
+	if !slices.Equal(got, want) {
+		t.Errorf("default sources = %v, want %v", got, want)
 	}
 }
