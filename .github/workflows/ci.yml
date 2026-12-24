@@ -35,9 +35,9 @@ jobs:
           }
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
-          version: v2.15.0
+          version: v2.16.0
 
       - name: Test
         run: go test -race -coverprofile=coverage.out ./...
@@ -91,7 +91,7 @@ jobs:
       # decides what fails the build; see the script for the rule.
       - name: govulncheck
         run: |
-          go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 -format json ./... \
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -format json ./... \
             | python3 .github/scripts/vulncheck-gate.py
 
   image:
