@@ -31,7 +31,7 @@ var patternFlags = map[string]bool{"exclude": true}
 // RegisterFlags defines the full option surface. Defaults live here and
 // nowhere else, so `--help` is the reference for what a run does by default.
 func RegisterFlags(fs *pflag.FlagSet) {
-	fs.StringP("domain", "d", "", "root domain to enumerate (required)")
+	fs.StringP("domain", "d", "", "root domain to enumerate; required unless a target list is given")
 	fs.StringArray("exclude", nil, "exclusion pattern: host, *.suffix, or re:<regexp> (repeatable)")
 	fs.String("exclude-file", "", "file of exclusion patterns, one per line, # for comments")
 	fs.Bool("exclude-strict-wildcard", false, "*.x.example.com excludes hosts under x.example.com but not x.example.com itself")
@@ -63,7 +63,7 @@ func RegisterFlags(fs *pflag.FlagSet) {
 	fs.Int("wildcard-probes", 3, "random names resolved per parent domain to detect a wildcard record")
 
 	fs.String("scan-mode", ScanModeConnect, fmt.Sprintf("port scan mode: %s (unprivileged) or %s (needs CAP_NET_RAW)", ScanModeConnect, ScanModeSYN))
-	fs.String("ports", "top-100", "ports to scan: top-100, top-1000, web, or a list like 80,443,8000-8100")
+	fs.String("ports", "top-100", "ports to scan: top-100, top-1000, full, web, or a list like 80,443,8000-8100")
 	fs.String("exclude-ports", "", "ports to subtract from the selection")
 	fs.Bool("skip-cdn", true, "on CDN/WAF addresses, scan only the standard web ports; detection runs and is reported either way")
 	fs.Int("scan-concurrency", 200, "concurrent port connections")

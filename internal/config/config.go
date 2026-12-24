@@ -4,9 +4,9 @@
 //
 //	CLI flag > environment variable > config file > built-in default
 //
-// The names are mechanically related: a flag named "http-timeout" reads the
-// environment variable FASTRECON_HTTP_TIMEOUT and the config-file key
-// "http-timeout". That rule is what lets a serverless job be configured
+// The names are mechanically related: a flag named "scan-timeout" reads the
+// environment variable FASTRECON_SCAN_TIMEOUT and the config-file key
+// "scan-timeout". That rule is what lets a serverless job be configured
 // entirely through environment variables without a config file.
 package config
 

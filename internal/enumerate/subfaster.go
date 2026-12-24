@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -18,6 +19,7 @@ import (
 	"github.com/projectdiscovery/gologger/levels"
 	"golang.org/x/net/idna"
 
+	"github.com/JoshuaMart/FastRecon/internal/config"
 	"github.com/JoshuaMart/FastRecon/internal/pipeline"
 	"github.com/JoshuaMart/FastRecon/internal/report"
 	"github.com/JoshuaMart/FastRecon/internal/secrets"
@@ -380,7 +382,7 @@ func validateSources(names []string) error {
 func Available() []SourceInfo {
 	out := make([]SourceInfo, 0, len(passive.NameSourceMap))
 	for name, src := range passive.NameSourceMap {
-		info := SourceInfo{Name: name, Default: src.IsDefault()}
+		info := SourceInfo{Name: name, Default: slices.Contains(config.RequiredSources, name)}
 		switch src.KeyRequirement() {
 		case subscraping.RequiredKey:
 			info.Key = "required"
@@ -397,8 +399,10 @@ func Available() []SourceInfo {
 
 // SourceInfo describes an available source.
 type SourceInfo struct {
-	Name    string
-	Key     string
+	Name string
+	Key  string
+	// Default marks the sources a run queries when none are selected, not the
+	// engine's own defaults.
 	Default bool
 }
 

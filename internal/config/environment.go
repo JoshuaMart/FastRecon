@@ -17,9 +17,9 @@ const (
 //
 // Only local and container are detectable from inside the process: a
 // serverless job looks like a plain container, so the job and function labels
-// come from the deployment setting --environment (FASTRECON_ENVIRONMENT), as
-// the manifests in deploy/ do. Guessing from undocumented platform variables
-// would mislabel runs the day the platform renames one.
+// come from the deployment setting --environment (FASTRECON_ENVIRONMENT).
+// Guessing from undocumented platform variables would mislabel runs the day
+// the platform renames one.
 func DetectEnvironment(explicit string, serveMode bool) string {
 	if e := strings.TrimSpace(explicit); e != "" {
 		return e

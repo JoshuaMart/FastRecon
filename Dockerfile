@@ -4,7 +4,7 @@
 # the image history, and this image is built by CI and published.
 # The builder runs natively on the build machine and cross-compiles, which is
 # far faster than emulating the target platform.
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 
 WORKDIR /src
 
@@ -34,7 +34,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} go build \
 # Runtime stage: static distroless, non-root, no shell, no package manager.
 # The binary needs CA certificates to reach the enumeration sources; the
 # static image ships them.
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 
 COPY --from=build /out/fastrecon /usr/local/bin/fastrecon
 

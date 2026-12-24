@@ -32,7 +32,7 @@ func mustLoad(t *testing.T, args ...string) *Config {
 func TestEnvName(t *testing.T) {
 	for flag, want := range map[string]string{
 		"domain":       "FASTRECON_DOMAIN",
-		"http-timeout": "FASTRECON_HTTP_TIMEOUT",
+		"scan-timeout": "FASTRECON_SCAN_TIMEOUT",
 		"scan-mode":    "FASTRECON_SCAN_MODE",
 	} {
 		if got := EnvName(flag); got != want {

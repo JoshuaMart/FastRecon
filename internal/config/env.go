@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// EnvName derives the environment variable for a flag: "http-timeout" becomes
-// FASTRECON_HTTP_TIMEOUT. The mapping is mechanical on purpose — there is no
+// EnvName derives the environment variable for a flag: "scan-timeout" becomes
+// FASTRECON_SCAN_TIMEOUT. The mapping is mechanical on purpose — there is no
 // per-option table to fall out of sync with the flag set.
 func EnvName(flag string) string {
 	return EnvPrefix + strings.ToUpper(strings.ReplaceAll(flag, "-", "_"))

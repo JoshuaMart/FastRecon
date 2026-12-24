@@ -129,8 +129,8 @@ Usage:
   fastrecon sources
   fastrecon version
 
-Every option below is also settable as an environment variable (--http-timeout
-becomes FASTRECON_HTTP_TIMEOUT) or as a config-file key of the same name.
+Every option below is also settable as an environment variable (--scan-timeout
+becomes FASTRECON_SCAN_TIMEOUT) or as a config-file key of the same name.
 Precedence: flag > environment > config file > default.
 
 Options:

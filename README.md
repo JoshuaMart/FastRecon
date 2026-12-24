@@ -3,7 +3,7 @@
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-green"></a>
   <img src="https://img.shields.io/badge/docker-supported-blue?logo=docker">
-  <img src="https://img.shields.io/badge/golang-1.26-blue?logo=go">
+  <img src="https://img.shields.io/badge/golang-1.27-blue?logo=go">
 </p>
 
 **FastRecon maps what a domain exposes.** Give it a root domain; it returns the hosts that
