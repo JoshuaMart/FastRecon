@@ -275,12 +275,14 @@ natively, so it costs a compile, not emulation.
 
 **CI**, on push, pull request and tag:
 
-1. `go vet` and `golangci-lint`
+1. `go vet`, `go mod tidy -diff` and `golangci-lint`
 2. tests with the race detector
 3. **the binary must be statically linked**, checked on the ELF header ([why](#why-not-naabu))
 4. gitleaks over the full history
-5. multi-arch build and push to GHCR
-6. tags: branch name, semver on git tags, `sha-<commit>` — no `latest`
+5. `govulncheck`, failing only on a vulnerability that is both reachable and fixed upstream
+   (`.github/scripts/vulncheck-gate.py`)
+6. multi-arch build, pushed to GHCR except on pull requests
+7. tags: branch name, semver on git tags, `sha-<commit>` — no `latest`
 
 ## Project layout
 
