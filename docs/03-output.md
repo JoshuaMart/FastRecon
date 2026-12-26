@@ -127,7 +127,8 @@ it, sorted so two runs compare equal.
 says nothing about the port — a local limit, or no route from the scanner (an IPv6 address
 on a runner without IPv6). A probe in flight when the run ends is not counted. The field is
 **absent** when the scan did not run, so "nothing listening" and "never probed" never look
-alike.
+alike. An address that stayed silent on the [first ports](02-configuration.md#ports) was asked
+for those alone: `scanned` says how many, all of them `filtered`.
 
 **`scan_limited` marks a narrowed sweep**: a CDN or WAF address scanned on 80 and 443 only.
 Without it, "only 80 and 443 are open" would read like a minimal host.

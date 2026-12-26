@@ -59,6 +59,13 @@ still compile — and the run would scan hosts the operator had excluded.
 set), or an expression like `80,443,8000-8100`. `--exclude-ports` subtracts from it. A
 malformed expression is rejected at startup, naming the offending part.
 
+`--first-ports` (default `80,443,8080,8443`) are tried first, once. The rest of the selection
+is scanned only on the addresses that answer one of them, open or refused: a silent address
+would otherwise cost every port three timeouts. A host that listens on another port alone and
+drops the rest is **missed**: add its port, or set `--first-ports=` to scan every port
+everywhere. A first port outside the selection is not scanned, and a warning counts the
+addresses left there ([why](05-design.md#the-first-pass)).
+
 `--scan-concurrency` and `--scan-rate` are global to the run, shared by both scan passes.
 
 `--skip-cdn` (default on) scans CDN and WAF addresses on ports 80 and 443 only. Detection

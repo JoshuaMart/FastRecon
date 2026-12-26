@@ -313,6 +313,24 @@ func TestTargetsOverlayOntoTheProcessConfiguration(t *testing.T) {
 	}
 }
 
+// Empty is a choice, scan every port everywhere, and not an omission.
+func TestFirstPortsOverlayOntoTheProcessConfiguration(t *testing.T) {
+	for body, want := range map[string]string{
+		`{"domain":"example.com"}`:                         "80,443,8080,8443",
+		`{"domain":"example.com","first_ports":"80,9443"}`: "80,9443",
+		`{"domain":"example.com","first_ports":""}`:        "",
+	} {
+		runner := &fakeRunner{cfg: baseConfig(t)}
+		runner.cfg.FirstPorts = "80,443,8080,8443"
+		if rec := post(t, newTestServer(t, runner), "secret", body); rec.Code != http.StatusOK {
+			t.Fatalf("%s: status = %d, body %s", body, rec.Code, rec.Body)
+		}
+		if got := runner.lastCfg.FirstPorts; got != want {
+			t.Errorf("%s: first ports = %q, want %q", body, got, want)
+		}
+	}
+}
+
 // A list is scanned whole or not at all: a host dropped for its formatting is
 // a host never queried, and nothing downstream would say so.
 func TestInvalidTargets(t *testing.T) {

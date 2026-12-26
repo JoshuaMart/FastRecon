@@ -167,7 +167,7 @@ curl -X POST localhost:8080/run \
 ```
 
 `POST /run` takes a `domain` or a `targets` list and, optionally, `exclude`, `stages`,
-`ports` and `timeout`; anything omitted comes from the environment. The response is the
+`ports`, `first_ports` and `timeout`; anything omitted comes from the environment. The response is the
 [report](03-output.md#report-shape). `GET /healthz` needs no token, for platform probes.
 
 | Field | Meaning |
@@ -177,6 +177,7 @@ curl -X POST localhost:8080/run \
 | `exclude` | patterns **added** to the deployment's exclusions, never substituted, so a caller cannot widen the scope |
 | `stages` | `enum`, `resolve`, `ports` or `full` |
 | `ports` | port expression, as `--ports` |
+| `first_ports` | as `--first-ports`; empty asks for no first pass |
 | `timeout` | Go duration, as `--timeout` |
 
 ```json

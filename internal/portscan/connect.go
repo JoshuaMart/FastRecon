@@ -58,7 +58,7 @@ func (s *Scanner) scanConnect(ctx context.Context, addresses []string, ports por
 				if !limiter.Wait(ctx) {
 					return
 				}
-				res := s.probe(ctx, t)
+				res := s.probe(ctx, t, ports.Once)
 				if res == outcomeSkipped {
 					continue
 				}
@@ -140,7 +140,7 @@ const (
 	outcomeUnknown
 )
 
-func (s *Scanner) probe(ctx context.Context, t target) outcome {
+func (s *Scanner) probe(ctx context.Context, t target, once bool) outcome {
 	addr := net.JoinHostPort(t.address, strconv.Itoa(t.port))
 	dialer := &net.Dialer{Timeout: s.opts.Timeout}
 
@@ -161,7 +161,7 @@ func (s *Scanner) probe(ctx context.Context, t target) outcome {
 		}
 		res, retry := outcomeOf(err)
 		last = res
-		if !retry {
+		if !retry || (once && res == outcomeFiltered) {
 			return last
 		}
 		// A timeout already cost a full dial budget, which is backoff enough.

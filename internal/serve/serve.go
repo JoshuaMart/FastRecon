@@ -139,6 +139,8 @@ type runRequest struct {
 	Stages  string   `json:"stages,omitempty"`
 	Ports   string   `json:"ports,omitempty"`
 	Timeout string   `json:"timeout,omitempty"`
+	// FirstPorts is a pointer because empty means something: no first pass.
+	FirstPorts *string `json:"first_ports,omitempty"`
 }
 
 // errorResponse is what a caller gets instead of a report.
@@ -270,6 +272,9 @@ func (s *Server) runConfig(ctx context.Context, req runRequest) (*config.Config,
 	cfg.Exclude = append(cfg.Exclude, req.Exclude...)
 	if req.Ports != "" {
 		cfg.Ports = req.Ports
+	}
+	if req.FirstPorts != nil {
+		cfg.FirstPorts = *req.FirstPorts
 	}
 	if req.Stages != "" {
 		scope, err := stage.ParseScope(req.Stages)

@@ -74,6 +74,7 @@ func resolveConfig(fs *pflag.FlagSet, requireDomain bool) (*Config, error) {
 	cfg.ScanMode = l.str("scan-mode")
 	cfg.Ports = l.str("ports")
 	cfg.ExcludePorts = l.str("exclude-ports")
+	cfg.FirstPorts = l.str("first-ports")
 	cfg.SkipCDN = l.bool("skip-cdn")
 	cfg.ScanConcurrency = l.int("scan-concurrency")
 	cfg.ScanRate = l.int("scan-rate")

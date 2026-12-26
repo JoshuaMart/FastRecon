@@ -61,7 +61,7 @@ func TestCanceledDialIsNotAVerdict(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(100*time.Millisecond, cancel)
 
-	if got := s.probe(ctx, target{address: "192.0.2.1", port: 9}); got != outcomeSkipped {
+	if got := s.probe(ctx, target{address: "192.0.2.1", port: 9}, false); got != outcomeSkipped {
 		t.Errorf("outcome = %v, want skipped for a dial the run canceled", got)
 	}
 }
