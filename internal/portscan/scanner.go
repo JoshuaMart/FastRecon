@@ -29,6 +29,9 @@ type Options struct {
 	Mode         string
 	Ports        string
 	ExcludePorts string
+	// FirstPorts are tried first, and the other ports only on the addresses
+	// that answer one of them. Empty scans everything on every address.
+	FirstPorts string
 	// SkipCDN limits CDN and WAF addresses to the standard web ports. It does
 	// not affect detection, which always runs.
 	SkipCDN     bool
@@ -72,6 +75,11 @@ func New(opts Options) (*Scanner, error) {
 	if opts.ExcludePorts != "" {
 		if err := validatePortExpression(opts.ExcludePorts); err != nil {
 			return nil, fmt.Errorf("portscan: exclude-%w", err)
+		}
+	}
+	if opts.FirstPorts != "" {
+		if err := validatePortExpression(opts.FirstPorts); err != nil {
+			return nil, fmt.Errorf("portscan: first-%w", err)
 		}
 	}
 
@@ -123,6 +131,7 @@ func (s *Scanner) Scan(ctx context.Context, hosts []report.Host) (pipeline.PortS
 		"behind_cdn", len(edges),
 		"mode", s.opts.Mode,
 		"ports", s.ports.String(),
+		"first_ports", s.opts.FirstPorts,
 		"limited_addresses", len(behindEdge),
 	)
 
@@ -131,9 +140,12 @@ func (s *Scanner) Scan(ctx context.Context, hosts []report.Host) (pipeline.PortS
 	var truncated bool
 
 	if len(plain) > 0 {
-		found, err := s.scan(ctx, plain, s.ports, limiter)
+		found, warning, err := s.sweep(ctx, plain, limiter)
 		if err != nil {
 			return out, err
+		}
+		if warning != "" {
+			out.Warnings = append(out.Warnings, warning)
 		}
 		merge(open, found.open)
 		mergeTally(tally, found.tally)

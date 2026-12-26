@@ -182,6 +182,25 @@ an external engine means another binary and output format in the image.
   scanned once and the result mapped back to each. Each port records the addresses it was
   found on — on one real target, ten names shared a single address.
 
+### The first pass
+
+A port that drops the probe costs every retry of a full timeout, 9 s by default. On a
+perimeter of 52,000 resolving hosts, nearly all of them silent, a 10-minute stage tried
+**one port** of the 32 on 15,000 hosts. `--first-ports` asks for a few ports, then for the others where something answered.
+500 addresses, 490 of them silent, on 32 ports take **31 s** instead of about 12 minutes.
+
+- **A refusal is an answer**, and so is a probe that never left (no route, a local limit):
+  only an address where everything timed out is spared.
+- **One try, not three.** The kernel sends its SYN again within one timeout, so a lost packet
+  is covered.
+- **Addresses go through both passes 2,000 at a time.** A deadline then leaves hosts without a
+  sweep, rather than every host tried on one port.
+- **Of 281 hosts with an open port, on 37 programs, one had none on 80 or 443.** That is what
+  the pass misses, and why 8080 and 8443 are in it.
+
+**Not implemented:** an ICMP ping. It needs a privilege the targets do not grant, and many
+hosts drop it.
+
 ### Why not naabu
 
 naabu was the intended engine; it was implemented and removed once the container actually

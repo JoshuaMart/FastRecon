@@ -207,6 +207,7 @@ func (a *App) rest(ctx context.Context, cfg *config.Config, enumerator pipeline.
 			Mode:         cfg.ScanMode,
 			Ports:        cfg.Ports,
 			ExcludePorts: cfg.ExcludePorts,
+			FirstPorts:   cfg.FirstPorts,
 			SkipCDN:      cfg.SkipCDN,
 			Concurrency:  cfg.ScanConcurrency,
 			Rate:         cfg.ScanRate,

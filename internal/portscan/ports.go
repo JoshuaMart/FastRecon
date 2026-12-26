@@ -32,6 +32,9 @@ var webPorts = []int{
 type portSpec struct {
 	TopPorts string // engine tier name ("100", "1000", "full")
 	List     string // explicit expression (e.g. "80,443,8000-8100")
+	// Once gives a port that times out no second try. The kernel already sends
+	// its SYN again within one dial timeout, so a lost packet is covered.
+	Once bool
 }
 
 func (p portSpec) String() string {

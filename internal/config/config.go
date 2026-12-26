@@ -68,6 +68,7 @@ type Config struct {
 	ScanMode        string
 	Ports           string
 	ExcludePorts    string
+	FirstPorts      string
 	SkipCDN         bool
 	ScanConcurrency int
 	ScanRate        int
