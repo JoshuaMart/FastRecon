@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/net/idna"
 
+	"github.com/JoshuaMart/FastRecon/internal/httpretry"
 	"github.com/JoshuaMart/FastRecon/internal/pipeline"
 	"github.com/JoshuaMart/FastRecon/internal/report"
 	"github.com/JoshuaMart/FastRecon/internal/secrets"
@@ -27,6 +28,10 @@ import (
 // that were never queried into hosts that did not answer.
 const maxTargetListBytes = 32 << 20
 
+// targetRetries is how many more times a list is asked for. The waits add up to
+// 15 to 31 seconds, which a service that restarts behind its proxy fits in.
+const targetRetries = 5
+
 // TargetOptions describes where the host list comes from. Sources are merged.
 type TargetOptions struct {
 	Inline   []string
@@ -36,6 +41,8 @@ type TargetOptions struct {
 	Timeout  time.Duration
 	Redactor *secrets.Redactor
 	Logger   *slog.Logger
+	// sleep is the wait between attempts, replaced in tests.
+	sleep func(ctx context.Context, d time.Duration) bool
 }
 
 // LoadTargets assembles the host list.
@@ -115,6 +122,29 @@ func fetchTargetList(ctx context.Context, opts TargetOptions) ([]string, error) 
 		return nil, fmt.Errorf("targets url %q must use http or https", opts.URL)
 	}
 
+	sleep := opts.sleep
+	if sleep == nil {
+		sleep = httpretry.Sleep
+	}
+	for attempt := 1; ; attempt++ {
+		lines, wait, err := fetchOnce(ctx, opts)
+		if err == nil || wait < 0 || attempt > targetRetries {
+			return lines, err
+		}
+		wait = httpretry.Backoff(attempt, wait)
+		opts.Logger.Warn("targets not served, trying again", "attempt", attempt, "wait", wait.String(),
+			"error", opts.Redactor.RedactError(err))
+		if !sleep(ctx, wait) {
+			return nil, err
+		}
+	}
+}
+
+// fetchOnce makes one attempt. On an error, wait is what the server asked for
+// before the next one, zero when it did not say, and negative when another
+// attempt would fail alike.
+func fetchOnce(ctx context.Context, opts TargetOptions) (lines []string, wait time.Duration, err error) {
+	const final = -1
 	timeout := opts.Timeout
 	if timeout <= 0 {
 		timeout = 30 * time.Second
@@ -124,37 +154,46 @@ func fetchTargetList(ctx context.Context, opts TargetOptions) ([]string, error) 
 
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, opts.URL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("targets url: %w", err)
+		return nil, final, fmt.Errorf("targets url: %w", err)
 	}
 	req.Header.Set("User-Agent", version.UserAgent())
 	for _, h := range opts.Headers {
 		name, value, ok := strings.Cut(h, ":")
 		if !ok {
-			return nil, fmt.Errorf("targets header %q must be in 'Name: value' form", h)
+			return nil, final, fmt.Errorf("targets header %q must be in 'Name: value' form", h)
 		}
 		req.Header.Add(strings.TrimSpace(name), strings.TrimSpace(value))
 	}
 
 	resp, err := targetClient(opts).Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("fetch targets: %w", err)
+		wait = 0
+		if errors.Is(err, errRedirect) {
+			wait = final
+		}
+		return nil, wait, fmt.Errorf("fetch targets: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("fetch targets: unexpected status %s", resp.Status)
+		wait = final
+		if httpretry.Retryable(resp) {
+			wait = httpretry.After(resp)
+		}
+		return nil, wait, fmt.Errorf("fetch targets: unexpected status %s", resp.Status)
 	}
 
 	// One byte past the cap, so an oversized list is detected rather than cut.
 	limited := io.LimitReader(resp.Body, maxTargetListBytes+1)
 	data, err := io.ReadAll(limited)
 	if err != nil {
-		return nil, fmt.Errorf("fetch targets: %w", err)
+		return nil, 0, fmt.Errorf("fetch targets: %w", err)
 	}
 	if len(data) > maxTargetListBytes {
-		return nil, fmt.Errorf("fetch targets: list exceeds %d bytes; refusing to scan a truncated list", maxTargetListBytes)
+		return nil, final, fmt.Errorf("fetch targets: list exceeds %d bytes; refusing to scan a truncated list", maxTargetListBytes)
 	}
-	return scanLines(strings.NewReader(string(data)))
+	lines, err = scanLines(strings.NewReader(string(data)))
+	return lines, final, err
 }
 
 // maxTargetRedirects matches the standard client's own limit.
@@ -165,16 +204,19 @@ const maxTargetRedirects = 10
 // Authorization and Cookie cross-host, but not a custom header such as
 // X-Api-Key, and follows https to http after the plaintext warning was decided
 // on the original URL alone.
+// errRedirect is a redirect that was not followed: it will not be the next time.
+var errRedirect = errors.New("redirect")
+
 func targetClient(opts TargetOptions) *http.Client {
 	return &http.Client{
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= maxTargetRedirects {
-				return fmt.Errorf("stopped after %d redirects", maxTargetRedirects)
+				return fmt.Errorf("%w: stopped after %d", errRedirect, maxTargetRedirects)
 			}
 			first := via[0].URL
 			if len(opts.Headers) > 0 && (req.URL.Host != first.Host || req.URL.Scheme != first.Scheme) {
-				return fmt.Errorf("redirect to %s refused: it would send the targets-header to another endpoint",
-					opts.Redactor.Redact(req.URL.String()))
+				return fmt.Errorf("%w to %s refused: it would send the targets-header to another endpoint",
+					errRedirect, opts.Redactor.Redact(req.URL.String()))
 			}
 			return nil
 		},

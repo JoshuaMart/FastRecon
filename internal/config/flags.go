@@ -88,7 +88,7 @@ func RegisterFlags(fs *pflag.FlagSet) {
 	fs.String("webhook-method", "POST", "HTTP method for the webhook")
 	fs.StringArray("webhook-header", nil, "extra header for the webhook, as 'Name: value' (repeatable)")
 	fs.Duration("webhook-timeout", 30*time.Second, "timeout per webhook attempt")
-	fs.Int("webhook-retries", 3, "webhook retries on 5xx, 429 and transport errors")
+	fs.Int("webhook-retries", 3, "webhook retries on 5xx, 429, transport errors and the 404 of a proxy")
 
 	fs.String("log-level", "info", "log verbosity: debug, info, warn, error")
 	fs.String("log-format", "json", "log format on stderr: json, text")

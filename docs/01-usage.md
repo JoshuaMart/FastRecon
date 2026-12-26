@@ -62,6 +62,8 @@ fastrecon --targets-url https://internal/hosts --targets-header "Authorization: 
 - `--targets-url` accepts `http` and `https`. Headers over plain `http` log a warning (never
   the value), and a redirect that would carry them to another host or down to `http` is
   refused.
+- `--targets-url` is asked again, over 15 to 31 s, on the failures
+  [the webhook retries](03-output.md#sinks) too: the service that serves the list may be restarting.
 - `run.input` is `targets`, `sources` is empty, and `stats.enumerated` counts the list.
 - `fastrecon serve` takes the same list as `targets` in the request body — see
   [Deployment](04-deployment.md#fastrecon-serve).

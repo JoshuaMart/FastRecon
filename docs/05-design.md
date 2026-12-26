@@ -319,6 +319,7 @@ internal/serve/      the `serve` handler
 internal/report/     report model and formatters
 internal/sink/       stdout, file, webhook
 internal/secrets/    credential resolution and redaction
+internal/httpretry/  what to retry and when, shared by the webhook and the target list
 internal/ratelimit/  token bucket, shared by the scan and the probe
 internal/stage/      the scope ladder
 internal/runid/      run identifiers

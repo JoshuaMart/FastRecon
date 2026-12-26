@@ -12,10 +12,14 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func loadOpts(o TargetOptions) TargetOptions {
 	o.Logger = discardLogger()
+	if o.sleep == nil {
+		o.sleep = func(ctx context.Context, _ time.Duration) bool { return ctx.Err() == nil }
+	}
 	return o
 }
 
@@ -180,6 +184,64 @@ func TestListEnumeratorQueriesNoSource(t *testing.T) {
 func TestNewListRefusesAnEmptyList(t *testing.T) {
 	if _, err := NewList(nil, discardLogger()); err == nil {
 		t.Error("NewList accepted an empty list")
+	}
+}
+
+// The list often comes from the service that started the run, which may be
+// restarting: a run lost for a few seconds of 404 at its proxy is a run nobody
+// starts again.
+func TestTargetsURLWaitsForAServiceThatRestarts(t *testing.T) {
+	for name, tc := range map[string]struct {
+		status int
+		kind   string
+		fails  int32 // before the list is served
+		want   int32 // attempts
+	}{
+		"a proxy that does not route it yet": {http.StatusNotFound, "text/plain", 3, 4},
+		"a bad gateway":                      {http.StatusBadGateway, "text/html", 1, 2},
+		"never back":                         {http.StatusNotFound, "text/plain", 100, targetRetries + 1},
+		"its own 404":                        {http.StatusNotFound, "application/json", 100, 1},
+		"a wrong token":                      {http.StatusUnauthorized, "application/json", 100, 1},
+	} {
+		var attempts atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			if attempts.Add(1) <= tc.fails {
+				w.Header().Set("Content-Type", tc.kind)
+				w.WriteHeader(tc.status)
+				return
+			}
+			_, _ = w.Write([]byte("api.example.com\n"))
+		}))
+		var waited time.Duration
+		got, err := LoadTargets(context.Background(), loadOpts(TargetOptions{URL: srv.URL, sleep: func(_ context.Context, d time.Duration) bool {
+			waited += d
+			return true
+		}}))
+		srv.Close()
+		if n := attempts.Load(); n != tc.want {
+			t.Errorf("%s: %d attempts, want %d", name, n, tc.want)
+		}
+		if served := tc.fails < 100; served != (err == nil) || served != (len(got) == 1) {
+			t.Errorf("%s: hosts = %v, err = %v", name, got, err)
+		}
+		// A container is routed again some ten seconds after its restart.
+		if tc.want == targetRetries+1 && waited < 15*time.Second {
+			t.Errorf("%s: gave up after %s", name, waited)
+		}
+	}
+}
+
+// The run's end is not worth waiting past.
+func TestTargetsURLStopsWithTheRun(t *testing.T) {
+	var attempts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		attempts.Add(1)
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer srv.Close()
+	_, err := LoadTargets(context.Background(), loadOpts(TargetOptions{URL: srv.URL, sleep: func(context.Context, time.Duration) bool { return false }}))
+	if err == nil || !strings.Contains(err.Error(), "502") || attempts.Load() != 1 {
+		t.Errorf("%d attempts, err = %v", attempts.Load(), err)
 	}
 }
 

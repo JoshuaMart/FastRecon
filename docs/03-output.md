@@ -25,8 +25,10 @@ application/json`), the same bytes as the other sinks. Options: `--webhook-metho
 `POST`), `--webhook-header` (repeatable, for auth), `--webhook-timeout`, `--webhook-retries`.
 
 - 5xx, 429 and transport errors are retried with exponential backoff and jitter, honouring
-  `Retry-After`; the total wait is capped. Other 4xx are not retried: the request itself is
-  wrong.
+  `Retry-After`; each wait is capped. Other 4xx are not retried: the request itself is wrong.
+- **A 404 is retried unless it is JSON.** A reverse proxy answers 404, in text or HTML, for a
+  service it does not route yet, which is what a restart looks like. The default 3 retries
+  last 7 s at most: raise `--webhook-retries` if the endpoint takes longer to come back.
 - **Redirects are not followed.** Following a 301/302 would turn the POST into a GET without
   the report — and count it as delivered. Point `--webhook-url` at the final address.
 - The response body is drained but never logged: a target may echo the payload back.
