@@ -182,32 +182,23 @@ func TestWebhookStopsWhenTheDeliveryBudgetEnds(t *testing.T) {
 	}
 }
 
-func TestParseRetryAfter(t *testing.T) {
-	if got := parseRetryAfter("12"); got != 12*time.Second {
-		t.Errorf("seconds form = %s, want 12s", got)
-	}
-	future := time.Now().Add(20 * time.Second).UTC().Format(http.TimeFormat)
-	if got := parseRetryAfter(future); got <= 0 || got > 21*time.Second {
-		t.Errorf("date form = %s, want roughly 20s", got)
-	}
-	for _, in := range []string{"", "soon", "-5", time.Now().Add(-time.Hour).UTC().Format(http.TimeFormat)} {
-		if got := parseRetryAfter(in); got != 0 {
-			t.Errorf("parseRetryAfter(%q) = %s, want 0", in, got)
+// A service that restarts behind a proxy answers 404 until it is routed again.
+// Its own 404 is final.
+func TestWebhookRetriesTheNotFoundOfAProxy(t *testing.T) {
+	for kind, want := range map[string]int32{"text/plain; charset=utf-8": 2, "application/json": 1} {
+		var attempts atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			if attempts.Add(1) == 1 {
+				w.Header().Set("Content-Type", kind)
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		wh, _ := newTestWebhook(t, WebhookOptions{URL: srv.URL, Retries: 3})
+		err := wh.Deliver(context.Background(), []byte("{}"))
+		srv.Close()
+		if got := attempts.Load(); got != want || (err == nil) != (want == 2) {
+			t.Errorf("%s: %d attempts, %v; want %d", kind, got, err, want)
 		}
-	}
-}
-
-func TestBackoffIsCapped(t *testing.T) {
-	// The shift overflows int64 past ~35 attempts; a negative duration then
-	// panics the jitter, crashing the process after the report was produced.
-	for _, attempt := range []int{1, 2, 16, 20, 35, 64, 1000} {
-		got := backoff(attempt, 0)
-		if got <= 0 || got > maxBackoff {
-			t.Errorf("backoff(%d) = %s, want a positive wait within %s", attempt, got, maxBackoff)
-		}
-	}
-	if got := backoff(1, time.Hour); got != maxBackoff {
-		t.Errorf("a huge Retry-After gave %s, want it capped at %s", got, maxBackoff)
 	}
 }
 

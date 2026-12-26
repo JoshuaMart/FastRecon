@@ -6,11 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math/rand/v2"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/JoshuaMart/FastRecon/internal/httpretry"
 )
 
 // WebhookOptions configures the webhook sink.
@@ -37,15 +38,6 @@ type Webhook struct {
 	// sleep is the backoff wait, replaced in tests.
 	sleep func(ctx context.Context, d time.Duration) bool
 }
-
-const (
-	// maxBackoff caps the exponential wait so a long retry chain cannot
-	// outlive the deadline it is running under.
-	maxBackoff = 30 * time.Second
-	// maxShift is the largest exponent worth computing; beyond it the cap
-	// applies and the shift would overflow.
-	maxShift = 16
-)
 
 // NewWebhook builds the sink.
 func NewWebhook(opts WebhookOptions) (*Webhook, error) {
@@ -86,7 +78,7 @@ func NewWebhook(opts WebhookOptions) (*Webhook, error) {
 			// credential — would be re-sent to wherever the redirect points.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-		sleep: sleepCtx,
+		sleep: httpretry.Sleep,
 	}, nil
 }
 
@@ -99,7 +91,7 @@ func (w *Webhook) Deliver(ctx context.Context, data []byte) error {
 
 	for attempt := 0; attempt <= w.retries; attempt++ {
 		if attempt > 0 {
-			wait := backoff(attempt, retryAfter(lastErr))
+			wait := httpretry.Backoff(attempt, retryAfter(lastErr))
 			w.log.Debug("webhook retry", "attempt", attempt, "wait", wait.String())
 			if !w.sleep(ctx, wait) {
 				return fmt.Errorf("delivery abandoned: %w", ctx.Err())
@@ -114,8 +106,8 @@ func (w *Webhook) Deliver(ctx context.Context, data []byte) error {
 		lastErr = err
 
 		if !retryable(err) {
-			// A 4xx will not become valid on a retry; the request itself is
-			// wrong, most often the credentials or the URL.
+			// The request itself is wrong, most often the credentials or the
+			// URL: it will not become valid on a retry.
 			return err
 		}
 	}
@@ -148,7 +140,8 @@ func (w *Webhook) post(ctx context.Context, data []byte) (int, error) {
 	}
 	return resp.StatusCode, statusError{
 		status:     resp.StatusCode,
-		retryAfter: parseRetryAfter(resp.Header.Get("Retry-After")),
+		retry:      httpretry.Retryable(resp),
+		retryAfter: httpretry.After(resp),
 	}
 }
 
@@ -161,6 +154,7 @@ func (e transportError) Unwrap() error { return e.err }
 // statusError is a non-2xx response.
 type statusError struct {
 	status     int
+	retry      bool
 	retryAfter time.Duration
 }
 
@@ -176,9 +170,7 @@ func (e statusError) Error() string {
 func retryable(err error) bool {
 	var status statusError
 	if errors.As(err, &status) {
-		// 429 and 5xx are the server saying "not now"; every other 4xx is it
-		// saying "not like this".
-		return status.status == http.StatusTooManyRequests || status.status >= 500
+		return status.retry
 	}
 	var transport transportError
 	return errors.As(err, &transport)
@@ -191,53 +183,6 @@ func retryAfter(err error) time.Duration {
 		return status.retryAfter
 	}
 	return 0
-}
-
-// backoff grows exponentially with jitter, but honours a server-requested
-// wait when there is one: the endpoint knows better than the schedule.
-func backoff(attempt int, requested time.Duration) time.Duration {
-	if requested > 0 {
-		return min(requested, maxBackoff)
-	}
-	// The shift overflows int64 past ~35 attempts, and a negative duration
-	// then panics the jitter. The cap is reached long before that anyway.
-	wait := maxBackoff
-	if attempt <= maxShift {
-		wait = min(time.Second<<(attempt-1), maxBackoff)
-	}
-	// Jitter keeps several jobs retrying in lockstep from synchronising.
-	return wait/2 + time.Duration(rand.Int64N(int64(wait/2)+1))
-}
-
-// parseRetryAfter reads the header in both of its forms: seconds, or a date.
-func parseRetryAfter(value string) time.Duration {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return 0
-	}
-	if seconds, err := strconv.Atoi(value); err == nil {
-		if seconds < 0 {
-			return 0
-		}
-		return time.Duration(seconds) * time.Second
-	}
-	if when, err := http.ParseTime(value); err == nil {
-		if d := time.Until(when); d > 0 {
-			return d
-		}
-	}
-	return 0
-}
-
-func sleepCtx(ctx context.Context, d time.Duration) bool {
-	timer := time.NewTimer(d)
-	defer timer.Stop()
-	select {
-	case <-timer.C:
-		return true
-	case <-ctx.Done():
-		return false
-	}
 }
 
 // parseHeaders turns "Name: value" entries into a header map.
